@@ -1,0 +1,272 @@
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
+import java.io.FileWriter;
+import java.net.URI;
+import java.util.*;
+
+// --- INHERITANCE: BASE CLASS ---
+class BaseApplication {
+    protected String status = "Pending";
+    protected boolean isPaid;
+    public BaseApplication(boolean isPaid) { this.isPaid = isPaid; }
+    public void setPaid(boolean paid) { this.isPaid = paid; }
+}
+
+// --- INHERITANCE: SUBCLASS ---
+class UniversityApplication extends BaseApplication {
+    protected String uniName;
+    protected String courseName;
+
+    public UniversityApplication(String uni, String course, boolean paid) {
+        super(paid);
+        this.uniName = uni;
+        this.courseName = course;
+    }
+
+    @Override
+    public String toString() {
+        return uniName + " - " + courseName + " | " + (isPaid ? "PAID" : "UNPAID");
+    }
+}
+
+public class QuickVarsMobileApp extends JFrame {
+
+    private boolean isDarkMode = false;
+    private Color BG = new Color(248, 249, 252); 
+    private Color SURF = Color.WHITE;                
+    private Color TXT = new Color(40, 40, 40);     
+    private final Color BLUE = new Color(0, 112, 243); 
+
+    private JPanel mainPanel, dashboardContent;
+    private CardLayout cardLayout;
+    
+    private Map<String, String> userDb = new HashMap<>(); 
+    private ArrayList<UniversityApplication> applicationList = new ArrayList<>();
+    private Map<String, Integer> studentResults = new LinkedHashMap<>();
+    private int totalAPS = 0;
+
+    private final String[] UNIVERSITIES = {"UCT", "Wits", "UJ", "UP", "Stellenbosch", "UKZN", "NWU", "UNISA", "TUT", "DUT", "VUT", "UMP", "UL", "WSU", "SMU", "Sol Plaatje"};
+    private final String[] DOC_TYPES = {"Certified ID", "Matric Results", "Grade 11 Report", "Proof of Address", "Proof of Banking", "Guardian ID"};
+    private final String[] SUBJECT_OPTIONS = {"Mathematics", "Maths Literacy", "English HL", "English FAL", "Life Orientation", "Physical Sciences", "Life Sciences", "Accounting", "Business Studies", "IT", "CAT", "Geography", "History", "Economics", "Tourism"};
+    
+    private final String[] COURSES = {
+        "Medicine & Surgery", "Pharmacy", "Nursing", "Dentistry", "Physiotherapy", "Occupational Therapy", "Audiology", "Dietetics",
+        "BSc Computer Science", "BSc IT", "BSc Software Engineering", "BSc Data Science", "BSc Biological Sciences", "BSc Physics", "BSc Chemistry",
+        "BEng Civil", "BEng Mechanical", "BEng Electrical", "BEng Chemical", "BEng Mechatronics", "BEng Industrial", "BEng Aeronautical",
+        "LLB Law", "BCom Accounting (CA)", "BCom Economics", "BCom Finance", "BCom Marketing", "BCom Human Resources", "BCom Supply Chain",
+        "BEd Foundation Phase", "BEd Senior Phase", "BEd FET Phase", "BEd Special Needs",
+        "BA Psychology", "BA Social Work", "BA Architecture", "BA Journalism", "BA Graphic Design", "BA Fine Arts", "BA International Relations",
+        "Diploma in IT", "Diploma in Internal Auditing", "Diploma in Public Admin", "Diploma in Fashion", "Diploma in Hospitality",
+        "Higher Certificate in Business", "Higher Certificate in IT", "Higher Certificate in Criminal Justice", "Boilermaking", "Electrical Trade"
+    };
+
+    public QuickVarsMobileApp() {
+        setTitle("QuickVarsApply");
+        setSize(430, 880);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setResizable(false);
+
+        cardLayout = new CardLayout();
+        mainPanel = new JPanel(cardLayout);
+
+        initRegisterScreen();
+        initLoginScreen();
+        initDashboard();
+
+        add(mainPanel);
+        setVisible(true);
+    }
+
+    private void toggleTheme() {
+        isDarkMode = !isDarkMode;
+        BG = isDarkMode ? new Color(18, 18, 18) : new Color(248, 249, 252);
+        SURF = isDarkMode ? new Color(30, 30, 30) : Color.WHITE;
+        TXT = isDarkMode ? Color.WHITE : new Color(40, 40, 40);
+        initDashboard();
+        cardLayout.show(mainPanel, "DASHBOARD");
+    }
+
+    private void initRegisterScreen() {
+        JPanel p = createBasePanel("Create Account");
+        RoundedTextField em = new RoundedTextField(20); RoundedPasswordField pw = new RoundedPasswordField(20);
+        p.add(createInputGroup("Email", em)); p.add(createInputGroup("Password", pw));
+        RoundedButton btn = new RoundedButton("REGISTER", BLUE);
+        btn.addActionListener(e -> { userDb.put(em.getText(), new String(pw.getPassword())); cardLayout.show(mainPanel, "LOGIN"); });
+        p.add(btn); mainPanel.add(p, "REGISTER");
+    }
+
+    private void initLoginScreen() {
+        JPanel p = createBasePanel("Sign In");
+        RoundedTextField em = new RoundedTextField(20); RoundedPasswordField pw = new RoundedPasswordField(20);
+        p.add(createInputGroup("Email", em)); p.add(createInputGroup("Password", pw));
+        RoundedButton btn = new RoundedButton("LOGIN", BLUE);
+        btn.addActionListener(e -> {
+            if (userDb.containsKey(em.getText()) && userDb.get(em.getText()).equals(new String(pw.getPassword()))) cardLayout.show(mainPanel, "DASHBOARD");
+            else JOptionPane.showMessageDialog(this, "Invalid Login");
+        });
+        p.add(btn); mainPanel.add(p, "LOGIN");
+    }
+
+    private void initDashboard() {
+        dashboardContent = createBasePanel("Student Dashboard");
+        dashboardContent.setBackground(BG);
+        JScrollPane scroll = new JScrollPane(dashboardContent); scroll.setBorder(null);
+
+        RoundedButton themeBtn = new RoundedButton(isDarkMode ? "☀️ Light Mode" : "🌙 Dark Mode", Color.DARK_GRAY);
+        themeBtn.addActionListener(e -> toggleTheme());
+        dashboardContent.add(themeBtn); dashboardContent.add(Box.createVerticalStrut(10));
+
+        String[] acts = {"Input Marks", "View Results", "Course Recommendation", "Apply to University", "Upload Documents", "Apply NSFAS", "Application Tracker", "WhatsApp Support", "Admin View", "Save Report", "Logout"};
+        for (String a : acts) {
+            RoundedButton b = new RoundedButton(a, BLUE);
+            b.addActionListener(e -> handleAction(a));
+            dashboardContent.add(b); dashboardContent.add(Box.createVerticalStrut(10));
+        }
+        mainPanel.add(scroll, "DASHBOARD");
+    }
+
+    private void handleAction(String act) {
+        if (act.equals("Input Marks")) {
+            totalAPS = 0; studentResults.clear();
+            for (int i = 1; i <= 7; i++) {
+                String sub = (String)JOptionPane.showInputDialog(this, "Select Subject " + i, "Academic", 0, null, SUBJECT_OPTIONS, SUBJECT_OPTIONS[0]);
+                if (sub == null) return;
+                String mStr = JOptionPane.showInputDialog("Enter % for " + sub);
+                if (mStr == null) return;
+                int m = Integer.parseInt(mStr);
+                totalAPS += (m >= 80) ? 7 : (m >= 70) ? 6 : (m >= 60) ? 5 : (m >= 50) ? 4 : (m >= 40) ? 3 : (m >= 30) ? 2 : 1;
+                studentResults.put(sub, m);
+            }
+        } 
+        else if (act.equals("Course Recommendation")) {
+            if(studentResults.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please 'Input Marks' first to get a recommendation.");
+                return;
+            }
+            
+            boolean hasMaths = studentResults.containsKey("Mathematics") && studentResults.get("Mathematics") >= 50;
+            boolean hasPhysics = studentResults.containsKey("Physical Sciences") && studentResults.get("Physical Sciences") >= 50;
+            
+            StringBuilder rec = new StringBuilder("Based on your APS of " + totalAPS + ":\n\n");
+            
+            if (totalAPS >= 30) {
+                if(hasMaths && hasPhysics) rec.append("- Engineering (Civil, Mechanical, Electrical)\n- Medicine & Surgery\n- BSc Computer Science\n");
+                else rec.append("- LLB Law\n- BA Architecture\n- BCom Accounting\n");
+            } else if (totalAPS >= 24) {
+                rec.append("- Nursing\n- Diploma in IT\n- BEd Education\n- BCom Marketing\n");
+            } else if (totalAPS >= 20) {
+                rec.append("- Diploma in Hospitality\n- Public Admin\n- Higher Certificate in Business\n");
+            } else {
+                rec.append("- Vocational Trades (Boilermaking, Electrical)\n- Higher Certificates\n");
+            }
+            
+            JOptionPane.showMessageDialog(this, rec.toString(), "Personalized Recommendations", JOptionPane.INFORMATION_MESSAGE);
+        }
+        else if (act.equals("View Results")) {
+            StringBuilder sb = new StringBuilder("--- Your Results ---\n\n");
+            studentResults.forEach((s, m) -> sb.append(s).append(": ").append(m).append("%\n"));
+            sb.append("\nAPS Score: ").append(totalAPS);
+            JOptionPane.showMessageDialog(this, sb.toString());
+        }
+        else if (act.equals("Save Report")) {
+            String repText = "ACADEMIC REPORT\nAPS: " + totalAPS + "\n\nResults:\n";
+            for(Map.Entry<String, Integer> e : studentResults.entrySet()) repText += e.getKey() + ": " + e.getValue() + "%\n";
+            try (FileWriter w = new FileWriter("Report.txt")) {
+                w.write(repText);
+                if(JOptionPane.showConfirmDialog(this, "Report Saved. View now?", "Success", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                    JTextArea area = new JTextArea(repText); area.setEditable(false);
+                    JOptionPane.showMessageDialog(this, new JScrollPane(area), "Report Viewer", JOptionPane.PLAIN_MESSAGE);
+                }
+            } catch (Exception e) {}
+        }
+        else if (act.equals("Upload Documents")) {
+            String choice = (String)JOptionPane.showInputDialog(this, "Select Document to Upload:", "Upload", 0, null, DOC_TYPES, DOC_TYPES[0]);
+            if (choice != null && new JFileChooser().showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                JOptionPane.showMessageDialog(this, choice + " uploaded successfully!");
+            }
+        }
+        else if (act.equals("Apply NSFAS")) {
+            try { Desktop.getDesktop().browse(new URI("https://www.nsfas.org.za")); } catch (Exception e) {}
+        }
+        else if (act.equals("Application Tracker")) {
+            showTrackerList();
+        }
+        else if (act.equals("Apply to University")) {
+            String u = (String)JOptionPane.showInputDialog(this, "Select University", "Apply", 0, null, UNIVERSITIES, UNIVERSITIES[0]);
+            String c = (String)JOptionPane.showInputDialog(this, "Select Course", "Apply", 0, null, COURSES, COURSES[0]);
+            if (u != null && c != null) {
+                String msg = "Application Fee: R55\nBank: Capitec\nName: AH LUBISI\nAcc/Cell: 0827948113\n\nUpload proof now?";
+                int p = JOptionPane.showConfirmDialog(this, msg, "Payment", JOptionPane.YES_NO_OPTION);
+                boolean paid = (p == JOptionPane.YES_OPTION && new JFileChooser().showOpenDialog(this) == JFileChooser.APPROVE_OPTION);
+                applicationList.add(new UniversityApplication(u, c, paid));
+            }
+        }
+        else if (act.equals("WhatsApp Support")) { try { Desktop.getDesktop().browse(new URI("https://wa.me/27827948113")); } catch (Exception e) {} }
+        else if (act.equals("Admin View")) {
+            Object[] accounts = userDb.keySet().toArray();
+            if(accounts.length == 0) { JOptionPane.showMessageDialog(this, "No registered accounts."); return; }
+            String del = (String)JOptionPane.showInputDialog(this, "DELETE Account:", "Admin", 0, null, accounts, accounts[0]);
+            if(del != null) { userDb.remove(del); JOptionPane.showMessageDialog(this, "Account deleted."); }
+        }
+        else if (act.equals("Logout")) { cardLayout.show(mainPanel, "LOGIN"); }
+    }
+
+    private void showTrackerList() {
+        JPanel listPanel = new JPanel(); listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        if (applicationList.isEmpty()) { JOptionPane.showMessageDialog(this, "No applications yet."); return; }
+
+        for (UniversityApplication app : applicationList) {
+            JPanel row = new JPanel(new BorderLayout(10, 10)); row.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Color.LIGHT_GRAY));
+            row.add(new JLabel(app.toString()), BorderLayout.CENTER);
+            if (!app.isPaid) {
+                JButton payBtn = new JButton("PAY & UPLOAD POP");
+                payBtn.addActionListener(e -> {
+                    JOptionPane.showMessageDialog(this, "Pay R55 to: AH LUBISI\nCapitec: 0827948113");
+                    if (new JFileChooser().showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                        app.setPaid(true); JOptionPane.showMessageDialog(this, "Payment Proof Received!");
+                        showTrackerList(); 
+                    }
+                });
+                row.add(payBtn, BorderLayout.EAST);
+            }
+            listPanel.add(row);
+        }
+        JOptionPane.showMessageDialog(this, new JScrollPane(listPanel), "Application Tracker", JOptionPane.PLAIN_MESSAGE);
+    }
+
+    private JPanel createInputGroup(String label, JComponent field) {
+        JPanel g = new JPanel(); g.setLayout(new BoxLayout(g, BoxLayout.Y_AXIS)); g.setBackground(BG); g.setAlignmentX(0.5f);
+        JLabel l = new JLabel(label); l.setForeground(TXT);
+        field.setMaximumSize(new Dimension(380, 42)); g.add(l); g.add(Box.createVerticalStrut(5)); g.add(field); g.add(Box.createVerticalStrut(10));
+        return g;
+    }
+
+    private JPanel createBasePanel(String title) {
+        JPanel p = new JPanel(); p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS)); p.setBackground(BG); p.setBorder(new EmptyBorder(20, 25, 20, 25));
+        JLabel logo = new JLabel("🎓 QuickVarsApply"); logo.setFont(new Font("SansSerif", Font.BOLD, 22)); logo.setForeground(BLUE); logo.setAlignmentX(0.5f);
+        JLabel t = new JLabel(title); t.setForeground(TXT); t.setAlignmentX(0.5f);
+        p.add(logo); p.add(Box.createVerticalStrut(5)); p.add(t); p.add(Box.createVerticalStrut(20));
+        return p;
+    }
+
+    class RoundedTextField extends JTextField {
+        public RoundedTextField(int s) { super(s); setOpaque(false); setBorder(new EmptyBorder(5, 15, 5, 15)); }
+        protected void paintComponent(Graphics g) { g.setColor(SURF); g.fillRoundRect(0, 0, getWidth()-1, getHeight()-1, 25, 25); super.paintComponent(g); }
+        protected void paintBorder(Graphics g) { g.setColor(Color.LIGHT_GRAY); g.drawRoundRect(0, 0, getWidth()-1, getHeight()-1, 25, 25); }
+    }
+    class RoundedPasswordField extends JPasswordField {
+        public RoundedPasswordField(int s) { super(s); setOpaque(false); setBorder(new EmptyBorder(5, 15, 5, 15)); }
+        protected void paintComponent(Graphics g) { g.setColor(SURF); g.fillRoundRect(0, 0, getWidth()-1, getHeight()-1, 25, 25); super.paintComponent(g); }
+        protected void paintBorder(Graphics g) { g.setColor(Color.LIGHT_GRAY); g.drawRoundRect(0, 0, getWidth()-1, getHeight()-1, 25, 25); }
+    }
+    class RoundedButton extends JButton {
+        private Color c;
+        public RoundedButton(String t, Color c) { super(t); this.c = c; setContentAreaFilled(false); setBorderPainted(false); setForeground(Color.WHITE); setMaximumSize(new Dimension(380, 48)); setAlignmentX(0.5f); }
+        protected void paintComponent(Graphics g) { Graphics2D g2 = (Graphics2D) g.create(); g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g2.setColor(c); g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 20, 20)); super.paintComponent(g2); g2.dispose(); }
+    }
+
+    public static void main(String[] args) { SwingUtilities.invokeLater(QuickVarsMobileApp::new); }
+}
